@@ -1,0 +1,30 @@
+name: Display compatibility · 显示器兼容性
+description: Report a setup that works or a problem with a monitor, cable, or dock.
+title: "[Display] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or Chinese is welcome. Please remove serial numbers, window titles and private paths. Do not attach your configuration folder.
+        中英文均可。请隐去序列号、窗口标题和个人路径，勿上传配置目录。
+  - type: input
+    id: mac
+    attributes:
+      label: Mac model, macOS and DisplaySwitch version · 机型与版本
+      placeholder: MacBook Air M3, macOS 15.5, DisplaySwitch 6.5.0
+    validations:
+      required: true
+  - type: input
+    id: monitor
+    attributes:
+      label: Display model and connection · 显示器型号和连接方式
+      description: Include the dock or adapter model and DDC/CI setting if known.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What works and what happened · 可用功能及遇到的问题
+      description: Include expected and actual behavior. Do not repeat a test that left your screen unusable.
+    validations:
+      required: true

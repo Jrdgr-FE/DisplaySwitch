@@ -1,0 +1,26 @@
+# macOS and Swift
+.DS_Store
+._*
+.swiftpm/
+.build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+__pycache__/
+
+# Local builds, diagnostics and machine-specific state
+/dist/
+/runtime/
+*.app/
+*.log
+*.zip
+*.dmg
+*.icns
+*.key
+*.pem
+*.p12
+*.mobileprovision
+*.cer
+.env*
+state.json
+layouts.json
