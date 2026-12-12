@@ -814,7 +814,7 @@ struct DisplayArrangementMiniCanvas: View {
             let pad: CGFloat = 10
             let availW = max(10, geo.size.width - pad * 2)
             let availH = max(10, geo.size.height - pad * 2)
-            let scale = (unionRect.width > 0 && unionRect.height > 0)
+            let scale: CGFloat = (unionRect.width > 0 && unionRect.height > 0)
                 ? min(availW / unionRect.width, availH / unionRect.height) * 0.90
                 : 0.02
             let totalW = unionRect.width * scale
@@ -824,95 +824,7 @@ struct DisplayArrangementMiniCanvas: View {
 
             ZStack(alignment: .topLeading) {
                 ForEach(displays) { d in
-                    let r = d.bounds
-                    let w = max(28, r.width * scale - 1.5)
-                    let h = max(20, r.height * scale - 1.5)
-                    let isDragging = (ui.draggingUUID == d.uuid)
-                    // Display magnetically snapped preview live while dragging!
-                    let displayOrigin = (isDragging ? (ui.snappedDragOrigin ?? CGPoint(x: r.minX + ui.dragOffset.width / max(scale, 0.001), y: r.minY + ui.dragOffset.height / max(scale, 0.001))) : r.origin)
-                    let x = offsetX + displayOrigin.x * scale + 0.75
-                    let y = offsetY + displayOrigin.y * scale + 0.75
-
-                    VStack(spacing: 0) {
-                        if d.isMain {
-                            Rectangle()
-                                .fill(Color.white.opacity(0.92))
-                                .frame(height: 3)
-                        }
-                        Spacer(minLength: 0)
-                        Text(d.isBuiltin ? "内建屏" : d.panelName)
-                            .font(.system(size: h < 32 ? 8 : 8.5, weight: .bold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .shadow(color: .black.opacity(0.45), radius: 1, y: 0.5)
-                            .padding(.horizontal, 4)
-                        if h >= 28 {
-                            Text(d.resolution)
-                                .font(.system(size: 7, weight: .medium, design: .monospaced))
-                                .foregroundStyle(Color.white.opacity(0.82))
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .frame(width: w, height: h)
-                    .background(
-                        LinearGradient(
-                            colors: d.isMain
-                                ? [Color(red: 0.18, green: 0.52, blue: 0.93), Color(red: 0.10, green: 0.34, blue: 0.76)]
-                                : [Color(red: 0.20, green: 0.34, blue: 0.58), Color(red: 0.15, green: 0.22, blue: 0.38)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .strokeBorder(
-                                isDragging ? Color.cyan : (d.isMain ? Color.white.opacity(0.92) : Color.white.opacity(0.42)),
-                                lineWidth: (d.isMain || isDragging) ? 1.5 : 0.9
-                            )
-                    )
-                    .shadow(
-                        color: isDragging ? Color.cyan.opacity(0.45) : Color.black.opacity(0.20),
-                        radius: isDragging ? 6 : 2.5, x: 0, y: 1.5
-                    )
-                    .offset(x: x, y: y)
-                    .zIndex(isDragging ? 10 : 1)
-                    .help("拖动磁吸调整屏幕相对位置 · 双击将「\(d.name)」设为主屏幕")
-                    .onTapGesture(count: 2) {
-                        onSelectMain(d)
-                    }
-                    .gesture(
-                        DragGesture(minimumDistance: 3)
-                            .onChanged { val in
-                                let others = displays.filter { $0.uuid != d.uuid }.map(\.bounds)
-                                let realDX = val.translation.width / max(scale, 0.001)
-                                let realDY = val.translation.height / max(scale, 0.001)
-                                let proposed = CGPoint(x: r.origin.x + realDX, y: r.origin.y + realDY)
-                                let snapped = DisplaySnapEngine.snap(movingSize: r.size, proposedOrigin: proposed, others: others)
-                                if ui.lastCanvasSnapSide != snapped.snappedSide {
-                                    ui.lastCanvasSnapSide = snapped.snappedSide
-                                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-                                }
-                                ui.draggingUUID = d.uuid
-                                ui.dragOffset = val.translation
-                                ui.snappedDragOrigin = snapped.origin
-                            }
-                            .onEnded { val in
-                                let others = displays.filter { $0.uuid != d.uuid }.map(\.bounds)
-                                let realDX = val.translation.width / max(scale, 0.001)
-                                let realDY = val.translation.height / max(scale, 0.001)
-                                let proposed = CGPoint(x: r.origin.x + realDX, y: r.origin.y + realDY)
-                                let snapped = DisplaySnapEngine.snap(movingSize: r.size, proposedOrigin: proposed, others: others)
-                                ui.draggingUUID = nil
-                                ui.dragOffset = .zero
-                                ui.snappedDragOrigin = nil
-                                ui.lastCanvasSnapSide = nil
-                                if hypot(snapped.origin.x - r.origin.x, snapped.origin.y - r.origin.y) >= 1.0 {
-                                    onMoveDisplay(d, snapped.origin)
-                                }
-                            }
-                    )
+                    positionedDisplay(d, scale: scale, offset: CGPoint(x: offsetX, y: offsetY))
                 }
             }
         }
@@ -923,6 +835,105 @@ struct DisplayArrangementMiniCanvas: View {
                 .strokeBorder(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.65)
         )
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func thumbnail(_ d: ManagedDisplay, scale: CGFloat, isDragging: Bool) -> some View {
+        let w: CGFloat = max(28, d.bounds.width * scale - 1.5)
+        let h: CGFloat = max(20, d.bounds.height * scale - 1.5)
+        return VStack(spacing: 0) {
+            if d.isMain {
+                Rectangle()
+                    .fill(Color.white.opacity(0.92))
+                    .frame(height: 3)
+            }
+            Spacer(minLength: 0)
+            Text(d.isBuiltin ? "内建屏" : d.panelName)
+                .font(.system(size: h < 32 ? 8 : 8.5, weight: .bold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .shadow(color: .black.opacity(0.45), radius: 1, y: 0.5)
+                .padding(.horizontal, 4)
+            if h >= 28 {
+                Text(d.resolution)
+                    .font(.system(size: 7, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Color.white.opacity(0.82))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(width: w, height: h)
+        .background(
+            LinearGradient(
+                colors: d.isMain
+                    ? [Color(red: 0.18, green: 0.52, blue: 0.93), Color(red: 0.10, green: 0.34, blue: 0.76)]
+                    : [Color(red: 0.20, green: 0.34, blue: 0.58), Color(red: 0.15, green: 0.22, blue: 0.38)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .strokeBorder(
+                    isDragging ? Color.cyan : (d.isMain ? Color.white.opacity(0.92) : Color.white.opacity(0.42)),
+                    lineWidth: (d.isMain || isDragging) ? 1.5 : 0.9
+                )
+        )
+        .shadow(
+            color: isDragging ? Color.cyan.opacity(0.45) : Color.black.opacity(0.20),
+            radius: isDragging ? 6 : 2.5, x: 0, y: 1.5
+        )
+    }
+
+    private func positionedDisplay(_ d: ManagedDisplay, scale: CGFloat, offset: CGPoint) -> some View {
+        let dragging = ui.draggingUUID == d.uuid
+        var origin = d.bounds.origin
+        if dragging {
+            let divisor = max(scale, 0.001)
+            origin = ui.snappedDragOrigin ?? CGPoint(
+                x: origin.x + ui.dragOffset.width / divisor,
+                y: origin.y + ui.dragOffset.height / divisor
+            )
+        }
+        let x = offset.x + origin.x * scale + 0.75
+        let y = offset.y + origin.y * scale + 0.75
+        return thumbnail(d, scale: scale, isDragging: dragging)
+            .offset(x: x, y: y)
+            .zIndex(dragging ? 10 : 1)
+            .help("拖动磁吸调整屏幕相对位置 · 双击将「\(d.name)」设为主屏幕")
+            .onTapGesture(count: 2) { onSelectMain(d) }
+            .gesture(dragGesture(for: d, scale: scale))
+    }
+
+    private func dragGesture(for d: ManagedDisplay, scale: CGFloat) -> some Gesture {
+        let divisor = max(scale, 0.001)
+        func destination(_ translation: CGSize) -> DisplaySnapResult {
+            let others = displays.filter { $0.uuid != d.uuid }.map(\.bounds)
+            let proposed = CGPoint(x: d.bounds.origin.x + translation.width / divisor,
+                                   y: d.bounds.origin.y + translation.height / divisor)
+            return DisplaySnapEngine.snap(movingSize: d.bounds.size, proposedOrigin: proposed, others: others)
+        }
+        return DragGesture(minimumDistance: 3)
+            .onChanged { value in
+                let snapped = destination(value.translation)
+                if ui.lastCanvasSnapSide != snapped.snappedSide {
+                    ui.lastCanvasSnapSide = snapped.snappedSide
+                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                }
+                ui.draggingUUID = d.uuid
+                ui.dragOffset = value.translation
+                ui.snappedDragOrigin = snapped.origin
+            }
+            .onEnded { value in
+                let point = destination(value.translation).origin
+                ui.draggingUUID = nil
+                ui.dragOffset = .zero
+                ui.snappedDragOrigin = nil
+                ui.lastCanvasSnapSide = nil
+                if hypot(point.x - d.bounds.origin.x, point.y - d.bounds.origin.y) >= 1.0 {
+                    onMoveDisplay(d, point)
+                }
+            }
     }
 }
 
